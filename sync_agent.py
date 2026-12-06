@@ -1,7 +1,7 @@
 import os
 import json
 import spotipy
-from spotipy.oauth2 import SpotifyClientCredentials
+from spotipy.oauth2 import SpotifyOAuth
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request
 from googleapiclient.discovery import build
@@ -9,21 +9,29 @@ from googleapiclient.discovery import build
 SPOTIFY_CLIENT_ID = os.environ["SPOTIFY_CLIENT_ID"]
 SPOTIFY_CLIENT_SECRET = os.environ["SPOTIFY_CLIENT_SECRET"]
 SPOTIFY_PLAYLIST_ID = os.environ["SPOTIFY_PLAYLIST_ID"]
+SPOTIFY_TOKEN_JSON = os.environ["SPOTIFY_TOKEN_JSON"]
 YOUTUBE_PLAYLIST_ID = os.environ["YOUTUBE_PLAYLIST_ID"]
 YT_TOKEN_JSON = os.environ["YT_TOKEN_JSON"]
 
 STATE_FILE = "synced_tracks.json"
 
 def get_spotify_tracks():
-    sp = spotipy.Spotify(auth_manager=SpotifyClientCredentials(
+    with open(".spotify_cache", "w", encoding="utf-8") as f:
+        f.write(SPOTIFY_TOKEN_JSON)
+
+    auth_manager = SpotifyOAuth(
         client_id=SPOTIFY_CLIENT_ID,
-        client_secret=SPOTIFY_CLIENT_SECRET
-    ))
+        client_secret=SPOTIFY_CLIENT_SECRET,
+        redirect_uri="http://127.0.0.1:8888/callback",
+        scope="playlist-read-private playlist-read-collaborative",
+        cache_path=".spotify_cache"
+    )
+    sp = spotipy.Spotify(auth_manager=auth_manager)
     results = sp.playlist_items(SPOTIFY_PLAYLIST_ID)
     tracks = []
     while results:
         for item in results["items"]:
-            track = item.get("track")
+            track = item.get("track") or item.get("item")
             if track and track.get("id"):
                 artists = ", ".join(a["name"] for a in track["artists"])
                 tracks.append({
@@ -56,7 +64,6 @@ def main():
 
     youtube = get_youtube_client()
 
-    # חיפוש עולה 100 יחידות והוספה 50 יחידות (מתוך 10,000 ביום = ~60 שירים ביום)
     for track in new_tracks[:60]:
         search_res = youtube.search().list(
             q=track["query"],
