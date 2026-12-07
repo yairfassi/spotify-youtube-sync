@@ -64,7 +64,7 @@ def main():
 
     youtube = get_youtube_client()
 
-    for track in new_tracks[:60]:
+    for track in reversed(new_tracks[:60]):
         search_res = youtube.search().list(
             q=track["query"],
             part="id",
@@ -80,6 +80,7 @@ def main():
                 body={
                     "snippet": {
                         "playlistId": YOUTUBE_PLAYLIST_ID,
+                        "position": 0,
                         "resourceId": {
                             "kind": "youtube#video",
                             "videoId": video_id
@@ -88,7 +89,7 @@ def main():
                 }
             ).execute()
             synced_ids.add(track["id"])
-            print(f"נוסף: {track['query']}")
+            print(f"נוסף לראש הפלייליסט: {track['query']}")
 
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(list(synced_ids), f, ensure_ascii=False, indent=2)
